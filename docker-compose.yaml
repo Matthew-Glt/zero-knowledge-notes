@@ -1,0 +1,16 @@
+name: notes
+
+services:
+  notes:
+    build: .
+    container_name: notes-app
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:4861:8000"
+    environment:
+      - PORT=8000
+      - FLASK_SECRET_KEY=${FLASK_SECRET_KEY}
+      - FERNET_KEY=${FERNET_KEY}
+      - NOTES_HTTPS=${NOTES_HTTPS:-1}
+    volumes:
+      - ./data:/app/backend/data

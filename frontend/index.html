@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#1a1a2e">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="notes-base-path" content="">
+    <!-- If the app is served under a subpath (e.g. https://nas.example/notes/), set content="/notes" -->
+    <link rel="manifest" href="/manifest.json">
+    <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
+    <link rel="icon" type="image/png" sizes="512x512" href="/icons/icon-512.png">
+    <link rel="apple-touch-icon" href="/icons/icon-192.png">
+    <title>Notes</title>
+    <link rel="stylesheet" href="/styles.css?v=13">
+</head>
+<body>
+    <div id="loading-screen">
+        <div class="spinner"></div>
+        <p>Loading…</p>
+    </div>
+
+    <!-- ── Login View ── -->
+    <div id="login-view" class="view hidden">
+        <div class="login-card">
+            <h1>Notes</h1>
+
+            <!-- Step 1: Password -->
+            <form id="login-form" autocomplete="off">
+                <div class="field">
+                    <label for="password">Password</label>
+                    <input type="password" id="password" name="password"
+                           placeholder="Enter your password" autocomplete="current-password" required>
+                </div>
+
+                <!-- Step 2: TOTP (shown after password verified if MFA enabled) -->
+                <div id="mfa-section" class="hidden">
+                    <hr>
+                    <p class="mfa-label">Two-factor authentication</p>
+                    <div class="field">
+                        <label for="totp-code">Authenticator code</label>
+                        <input type="text" id="totp-code" name="totp_code"
+                               placeholder="000000" inputmode="numeric" pattern="[0-9]{6}" autocomplete="one-time-code">
+                    </div>
+                    <div class="field hidden">
+                        <!-- hidden: no backup codes generated yet -->
+                    </div>
+                </div>
+
+                <button type="submit" id="login-btn">Sign In</button>
+                <p id="login-error" class="error hidden"></p>
+            </form>
+
+            <!-- First-time Setup -->
+            <div id="setup-form" class="hidden">
+                <hr>
+                <h2>Create Account</h2>
+                <form id="setup-password-form">
+                    <div class="field">
+                        <label for="setup-password">Password</label>
+                        <input type="password" id="setup-password" minlength="4" required>
+                    </div>
+                    <div class="field">
+                        <label for="setup-confirm">Confirm password</label>
+                        <input type="password" id="setup-confirm" minlength="4" required>
+                    </div>
+                    <button type="submit" id="setup-btn">Create Account</button>
+                    <p id="setup-error" class="error hidden"></p>
+                </form>
+            </div>
+
+            <!-- TOTP Setup -->
+            <div id="totp-setup-view" class="hidden">
+                <div class="totp-header">
+                    <h2>Set Up Two-Factor Auth</h2>
+                    <button id="totp-close-btn" class="icon-btn" title="Close">✕</button>
+                </div>
+                <p>Scan this QR code with Microsoft Authenticator, Google Authenticator, or Authy:</p>
+                <div id="totp-qr-container"></div>
+                <details>
+                    <summary>Or enter this key manually</summary>
+                    <code id="totp-secret-text"></code>
+                </details>
+                <div class="field">
+                    <label for="totp-verify-code">Enter the 6-digit code from your app</label>
+                    <input type="text" id="totp-verify-code" inputmode="numeric" pattern="[0-9]{6}">
+                </div>
+                <button id="totp-verify-btn">Verify &amp; Enable</button>
+                <p id="totp-setup-error" class="error hidden"></p>
+                <div id="backup-codes-display" class="hidden">
+                    <h3>Backup Codes</h3>
+                    <p>Save these one-time codes somewhere safe. Each can only be used once.</p>
+                    <pre id="backup-codes-list"></pre>
+                    <button id="backup-codes-done">I've Saved Them</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ── Notes View ── -->
+    <div id="notes-view" class="view hidden">
+        <header>
+            <h1>Notes</h1>
+            <div class="header-actions">
+                <button id="new-note-btn" class="icon-btn" title="New note">＋</button>
+                <button id="search-toggle-btn" class="icon-btn" title="Search">⌕</button>
+                <button id="totp-setup-btn" class="icon-btn" title="Two-factor settings">🔐</button>
+                <button id="logout-btn" class="icon-btn" title="Sign out">→</button>
+            </div>
+        </header>
+
+        <div id="search-bar" class="hidden">
+            <input type="text" id="search-input" placeholder="Search notes…" autocomplete="off">
+            <button id="search-close-btn" class="icon-btn">✕</button>
+        </div>
+
+        <div id="notes-list">
+            <div class="empty-state hidden">
+                <p>No notes yet.</p>
+                <p>Tap ＋ to create one.</p>
+            </div>
+        </div>
+
+        <div id="editor-overlay" class="overlay hidden">
+            <div class="editor-panel">
+                <div class="editor-header">
+                    <input type="text" id="note-title" placeholder="Note title…" autocomplete="off">
+                    <div class="editor-actions">
+                        <button id="note-pin-btn" class="icon-btn" title="Pin">📌</button>
+                        <button id="note-delete-btn" class="icon-btn danger" title="Delete">🗑</button>
+                        <button id="note-close-btn" class="icon-btn" title="Close">✕</button>
+                    </div>
+                </div>
+                <textarea id="note-content" placeholder="Write in Markdown…"></textarea>
+                <div id="note-preview" class="hidden markdown-body"></div>
+                <div class="editor-footer">
+                    <div class="editor-meta">
+                        <span id="note-status"></span>
+                        <span id="note-word-count"></span>
+                    </div>
+                    <div class="editor-tabs">
+                        <button id="edit-tab-btn" class="tab-btn active">Edit</button>
+                        <button id="preview-tab-btn" class="tab-btn">Preview</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="/api.js?v=13"></script>
+    <script src="/crypto.js?v=13"></script>
+    <script src="/notes.js?v=13"></script>
+    <script src="/app.js?v=13"></script>
+    <div id="toast" class="toast hidden"></div>
+</body>
+</html>
